@@ -1,0 +1,6 @@
+{
+  "name": "WattWise – AI Electricity Anomaly Detective",
+  "description": "Time-series electricity monitoring, multivariate regression forecasting, statistical anomaly detection, and AI root-cause diagnostics backed by Firebase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

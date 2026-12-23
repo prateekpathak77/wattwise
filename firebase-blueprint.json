@@ -1,0 +1,144 @@
+{
+  "entities": {
+    "Meter": {
+      "title": "Meter",
+      "description": "An electricity sub-meter or main distribution panel owned by the authenticated user.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "location": { "type": "string", "maxLength": 160 },
+        "tariffPerKwh": { "type": "number", "description": "Base electricity tariff rate per kWh" },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "GBP", "INR", "CAD", "AUD", "JPY", "SGD", "AED", "CHF", "BRL", "ZAR"] },
+        "baselineTempC": { "type": "number", "description": "Reference ambient temperature in Celsius" },
+        "zThreshold": { "type": "number", "description": "Z-score anomaly sensitivity threshold" },
+        "peakMultiplier": { "type": "number", "description": "Optional Time-of-Day peak tariff multiplier" },
+        "offPeakMultiplier": { "type": "number", "description": "Optional Time-of-Day off-peak tariff multiplier" },
+        "co2KgPerKwh": { "type": "number", "description": "Optional grid carbon intensity factor in kg CO2e per kWh" },
+        "lastCumulativeReading": { "type": "number", "description": "Last recorded cumulative dial meter reading in kWh" },
+        "lastCumulativeAt": { "type": "string", "format": "date-time", "maxLength": 40 },
+        "billingCycleStartDay": { "type": "number", "description": "Day of month (1-28) when utility billing cycle starts" },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 40 }
+      },
+      "required": ["name", "location", "tariffPerKwh", "currency", "baselineTempC", "zThreshold", "createdAt", "updatedAt"]
+    },
+    "Appliance": {
+      "title": "Appliance",
+      "description": "A real electrical appliance or circuit load assigned to a meter for bottom-up audit comparisons.",
+      "type": "object",
+      "properties": {
+        "meterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "category": { "type": "string", "enum": ["hvac", "kitchen", "lighting", "computing", "water", "ev", "other"] },
+        "watts": { "type": "number", "description": "Rated power draw in Watts" },
+        "quantity": { "type": "number", "description": "Unit count" },
+        "dailyHours": { "type": "number", "description": "Average daily runtime hours" },
+        "isAlwaysOn": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 40 }
+      },
+      "required": ["meterId", "name", "category", "watts", "quantity", "dailyHours", "isAlwaysOn", "createdAt", "updatedAt"]
+    },
+    "Reading": {
+      "title": "Reading",
+      "description": "A time-series electricity measurement with regression forecast and anomaly score.",
+      "type": "object",
+      "properties": {
+        "meterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "timestamp": { "type": "string", "format": "date-time", "maxLength": 40 },
+        "kwh": { "type": "number" },
+        "voltage": { "type": "number" },
+        "current": { "type": "number" },
+        "ambientTempC": { "type": "number" },
+        "isWeekend": { "type": "boolean" },
+        "isPeakHour": { "type": "boolean" },
+        "predictedKwh": { "type": "number" },
+        "residualKwh": { "type": "number" },
+        "zScore": { "type": "number" },
+        "anomalyScore": { "type": "number" },
+        "anomalyFlag": { "type": "boolean" },
+        "anomalySeverity": { "type": "string", "enum": ["none", "low", "medium", "high"] },
+        "anomalyReason": { "type": "string", "maxLength": 320 },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 40 }
+      },
+      "required": [
+        "meterId", "timestamp", "kwh", "voltage", "current", "ambientTempC",
+        "isWeekend", "isPeakHour", "predictedKwh", "residualKwh", "zScore",
+        "anomalyScore", "anomalyFlag", "anomalySeverity", "anomalyReason", "createdAt"
+      ]
+    },
+    "Alert": {
+      "title": "Alert",
+      "description": "An actionable anomaly alert enriched with AI root-cause diagnosis and user notes.",
+      "type": "object",
+      "properties": {
+        "meterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "readingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "detectedAt": { "type": "string", "format": "date-time", "maxLength": 40 },
+        "severity": { "type": "string", "enum": ["low", "medium", "high"] },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "probableCause": { "type": "string", "maxLength": 400 },
+        "recommendedSteps": { "type": "array", "description": "Bounded list of up to 8 remediation steps" },
+        "excessKwh": { "type": "number" },
+        "estimatedExtraCost": { "type": "number" },
+        "status": { "type": "string", "enum": ["open", "acknowledged", "resolved"] },
+        "userNote": { "type": "string", "maxLength": 1500 },
+        "clusterLabel": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 40 }
+      },
+      "required": [
+        "meterId", "readingId", "detectedAt", "severity", "summary",
+        "probableCause", "recommendedSteps", "excessKwh", "estimatedExtraCost",
+        "status", "userNote", "clusterLabel", "createdAt", "updatedAt"
+      ]
+    },
+    "Model": {
+      "title": "Model",
+      "description": "Persisted multivariate Ridge regression parameters and accuracy metrics per meter.",
+      "type": "object",
+      "properties": {
+        "meterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "trainedAt": { "type": "string", "format": "date-time", "maxLength": 40 },
+        "featureWeights": { "type": "object" },
+        "intercept": { "type": "number" },
+        "rollingMean": { "type": "number" },
+        "rollingStd": { "type": "number" },
+        "mad": { "type": "number" },
+        "iqr": { "type": "number" },
+        "rmse": { "type": "number" },
+        "mae": { "type": "number" },
+        "r2": { "type": "number" },
+        "sampleCount": { "type": "number" },
+        "zThreshold": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 40 }
+      },
+      "required": [
+        "meterId", "trainedAt", "featureWeights", "intercept", "rollingMean",
+        "rollingStd", "mad", "iqr", "rmse", "mae", "r2", "sampleCount", "zThreshold", "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/meters/{meterId}": {
+      "schema": { "$ref": "#/entities/Meter" },
+      "description": "User-scoped electricity meters and tariff configurations."
+    },
+    "/users/{userId}/appliances/{applianceId}": {
+      "schema": { "$ref": "#/entities/Appliance" },
+      "description": "User-scoped appliance inventory for bottom-up energy audits."
+    },
+    "/users/{userId}/readings/{readingId}": {
+      "schema": { "$ref": "#/entities/Reading" },
+      "description": "User-scoped time-series meter readings and regression anomaly scores."
+    },
+    "/users/{userId}/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/Alert" },
+      "description": "User-scoped anomaly alerts with AI root-cause explanations and investigation notes."
+    },
+    "/users/{userId}/models/{modelId}": {
+      "schema": { "$ref": "#/entities/Model" },
+      "description": "User-scoped trained regression model weights and evaluation metrics."
+    }
+  }
+}

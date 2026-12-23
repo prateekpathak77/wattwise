@@ -1,0 +1,244 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidIsoString(val) {
+      return val is string && val.size() >= 10 && val.size() <= 40;
+    }
+
+    function isValidMeter(data) {
+      return data.keys().hasAll([
+          'name', 'location', 'tariffPerKwh', 'currency',
+          'baselineTempC', 'zThreshold', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'location', 'tariffPerKwh', 'currency',
+          'baselineTempC', 'zThreshold', 'createdAt', 'updatedAt',
+          'peakMultiplier', 'offPeakMultiplier', 'co2KgPerKwh',
+          'lastCumulativeReading', 'lastCumulativeAt', 'billingCycleStartDay'
+        ])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.location is string && data.location.size() <= 160
+        && data.tariffPerKwh is number && data.tariffPerKwh >= 0 && data.tariffPerKwh <= 10000
+        && data.currency in ['USD', 'EUR', 'GBP', 'INR', 'CAD', 'AUD', 'JPY', 'SGD', 'AED', 'CHF', 'BRL', 'ZAR']
+        && data.baselineTempC is number && data.baselineTempC >= -20 && data.baselineTempC <= 60
+        && data.zThreshold is number && data.zThreshold >= 1.0 && data.zThreshold <= 6.0
+        && (!('peakMultiplier' in data) || (data.peakMultiplier is number && data.peakMultiplier >= 0.5 && data.peakMultiplier <= 5.0))
+        && (!('offPeakMultiplier' in data) || (data.offPeakMultiplier is number && data.offPeakMultiplier >= 0.1 && data.offPeakMultiplier <= 3.0))
+        && (!('co2KgPerKwh' in data) || (data.co2KgPerKwh is number && data.co2KgPerKwh >= 0 && data.co2KgPerKwh <= 5.0))
+        && (!('lastCumulativeReading' in data) || (data.lastCumulativeReading is number && data.lastCumulativeReading >= 0 && data.lastCumulativeReading <= 100000000))
+        && (!('lastCumulativeAt' in data) || isValidIsoString(data.lastCumulativeAt))
+        && (!('billingCycleStartDay' in data) || (data.billingCycleStartDay is number && data.billingCycleStartDay >= 1 && data.billingCycleStartDay <= 28))
+        && isValidIsoString(data.createdAt)
+        && isValidIsoString(data.updatedAt);
+    }
+
+    function isValidAppliance(data) {
+      return data.keys().hasAll([
+          'meterId', 'name', 'category', 'watts', 'quantity',
+          'dailyHours', 'isAlwaysOn', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'meterId', 'name', 'category', 'watts', 'quantity',
+          'dailyHours', 'isAlwaysOn', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.meterId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.category in ['hvac', 'kitchen', 'lighting', 'computing', 'water', 'ev', 'other']
+        && data.watts is number && data.watts >= 1 && data.watts <= 100000
+        && data.quantity is number && data.quantity >= 1 && data.quantity <= 500
+        && data.dailyHours is number && data.dailyHours >= 0 && data.dailyHours <= 24
+        && data.isAlwaysOn is bool
+        && isValidIsoString(data.createdAt)
+        && isValidIsoString(data.updatedAt);
+    }
+
+    function isValidReading(data) {
+      return data.keys().hasAll([
+          'meterId', 'timestamp', 'kwh', 'voltage', 'current', 'ambientTempC',
+          'isWeekend', 'isPeakHour', 'predictedKwh', 'residualKwh', 'zScore',
+          'anomalyScore', 'anomalyFlag', 'anomalySeverity', 'anomalyReason', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'meterId', 'timestamp', 'kwh', 'voltage', 'current', 'ambientTempC',
+          'isWeekend', 'isPeakHour', 'predictedKwh', 'residualKwh', 'zScore',
+          'anomalyScore', 'anomalyFlag', 'anomalySeverity', 'anomalyReason', 'createdAt'
+        ])
+        && isValidId(data.meterId)
+        && isValidIsoString(data.timestamp)
+        && data.kwh is number && data.kwh >= 0 && data.kwh <= 100000
+        && data.voltage is number && data.voltage >= 0 && data.voltage <= 1000
+        && data.current is number && data.current >= 0 && data.current <= 10000
+        && data.ambientTempC is number && data.ambientTempC >= -40 && data.ambientTempC <= 75
+        && data.isWeekend is bool
+        && data.isPeakHour is bool
+        && data.predictedKwh is number && data.predictedKwh >= 0 && data.predictedKwh <= 100000
+        && data.residualKwh is number && data.residualKwh >= -100000 && data.residualKwh <= 100000
+        && data.zScore is number && data.zScore >= -100 && data.zScore <= 100
+        && data.anomalyScore is number && data.anomalyScore >= 0 && data.anomalyScore <= 100
+        && data.anomalyFlag is bool
+        && data.anomalySeverity in ['none', 'low', 'medium', 'high']
+        && data.anomalyReason is string && data.anomalyReason.size() <= 320
+        && isValidIsoString(data.createdAt);
+    }
+
+    function isValidAlert(data) {
+      return data.keys().hasAll([
+          'meterId', 'readingId', 'detectedAt', 'severity', 'summary',
+          'probableCause', 'recommendedSteps', 'excessKwh', 'estimatedExtraCost',
+          'status', 'userNote', 'clusterLabel', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'meterId', 'readingId', 'detectedAt', 'severity', 'summary',
+          'probableCause', 'recommendedSteps', 'excessKwh', 'estimatedExtraCost',
+          'status', 'userNote', 'clusterLabel', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.meterId)
+        && isValidId(data.readingId)
+        && isValidIsoString(data.detectedAt)
+        && data.severity in ['low', 'medium', 'high']
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300
+        && data.probableCause is string && data.probableCause.size() <= 400
+        && data.recommendedSteps is list && data.recommendedSteps.size() <= 8
+        && (data.recommendedSteps.size() == 0 || (data.recommendedSteps[0] is string && data.recommendedSteps[0].size() <= 240))
+        && data.excessKwh is number && data.excessKwh >= -100000 && data.excessKwh <= 100000
+        && data.estimatedExtraCost is number && data.estimatedExtraCost >= -1000000 && data.estimatedExtraCost <= 1000000
+        && data.status in ['open', 'acknowledged', 'resolved']
+        && data.userNote is string && data.userNote.size() <= 1500
+        && data.clusterLabel is string && data.clusterLabel.size() <= 120
+        && isValidIsoString(data.createdAt)
+        && isValidIsoString(data.updatedAt);
+    }
+
+    function isValidModel(data) {
+      return data.keys().hasAll([
+          'meterId', 'trainedAt', 'featureWeights', 'intercept', 'rollingMean',
+          'rollingStd', 'mad', 'iqr', 'rmse', 'mae', 'r2', 'sampleCount', 'zThreshold', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'meterId', 'trainedAt', 'featureWeights', 'intercept', 'rollingMean',
+          'rollingStd', 'mad', 'iqr', 'rmse', 'mae', 'r2', 'sampleCount', 'zThreshold', 'createdAt'
+        ])
+        && isValidId(data.meterId)
+        && isValidIsoString(data.trainedAt)
+        && data.featureWeights is map && data.featureWeights.keys().size() <= 16
+        && data.intercept is number
+        && data.rollingMean is number
+        && data.rollingStd is number && data.rollingStd >= 0
+        && data.mad is number && data.mad >= 0
+        && data.iqr is number && data.iqr >= 0
+        && data.rmse is number && data.rmse >= 0
+        && data.mae is number && data.mae >= 0
+        && data.r2 is number && data.r2 >= -10 && data.r2 <= 1
+        && data.sampleCount is number && data.sampleCount >= 0 && data.sampleCount <= 1000000
+        && data.zThreshold is number && data.zThreshold >= 1.0 && data.zThreshold <= 6.0
+        && isValidIsoString(data.createdAt);
+    }
+
+    function meterExists(userId, meterId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/meters/$(meterId));
+    }
+
+    match /users/{userId}/meters/{meterId} {
+      allow get: if isOwner(userId) && isValidId(meterId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(meterId) && isValidMeter(incoming());
+      allow update: if isOwner(userId) && isValidId(meterId) && isValidMeter(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'location', 'tariffPerKwh', 'currency',
+          'baselineTempC', 'zThreshold', 'updatedAt',
+          'peakMultiplier', 'offPeakMultiplier', 'co2KgPerKwh',
+          'lastCumulativeReading', 'lastCumulativeAt', 'billingCycleStartDay'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(meterId);
+    }
+
+    match /users/{userId}/appliances/{applianceId} {
+      allow get: if isOwner(userId) && isValidId(applianceId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(applianceId) && isValidAppliance(incoming())
+        && meterExists(userId, incoming().meterId);
+      allow update: if isOwner(userId) && isValidId(applianceId) && isValidAppliance(incoming())
+        && incoming().meterId == existing().meterId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'category', 'watts', 'quantity', 'dailyHours', 'isAlwaysOn', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(applianceId);
+    }
+
+    match /users/{userId}/readings/{readingId} {
+      allow get: if isOwner(userId) && isValidId(readingId);
+      allow list: if isOwner(userId);
+      // Skip per-document exists() lookup so large batched imports/seeds (up to 400 docs)
+      // never exceed Firestore Security Rules' per-request exists()/get() call limit.
+      allow create: if isOwner(userId) && isValidId(readingId) && isValidReading(incoming());
+      allow update: if isOwner(userId) && isValidId(readingId) && isValidReading(incoming())
+        && incoming().meterId == existing().meterId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'timestamp', 'kwh', 'voltage', 'current', 'ambientTempC',
+          'predictedKwh', 'residualKwh', 'zScore', 'anomalyScore',
+          'anomalyFlag', 'anomalySeverity', 'anomalyReason', 'isWeekend', 'isPeakHour'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(readingId);
+    }
+
+    match /users/{userId}/alerts/{alertId} {
+      allow get: if isOwner(userId) && isValidId(alertId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(alertId) && isValidAlert(incoming())
+        && meterExists(userId, incoming().meterId);
+      allow update: if isOwner(userId) && isValidId(alertId) && isValidAlert(incoming())
+        && incoming().meterId == existing().meterId
+        && incoming().readingId == existing().readingId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'userNote', 'severity', 'summary', 'probableCause',
+          'recommendedSteps', 'excessKwh', 'estimatedExtraCost', 'clusterLabel', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(alertId);
+    }
+
+    match /users/{userId}/models/{modelId} {
+      allow get: if isOwner(userId) && isValidId(modelId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(modelId) && isValidModel(incoming())
+        && meterExists(userId, incoming().meterId);
+      allow update: if isOwner(userId) && isValidId(modelId) && isValidModel(incoming())
+        && incoming().meterId == existing().meterId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'trainedAt', 'featureWeights', 'intercept', 'rollingMean',
+          'rollingStd', 'mad', 'iqr', 'rmse', 'mae', 'r2', 'sampleCount', 'zThreshold'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(modelId);
+    }
+  }
+}
